@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Visor eDrawings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Archivo:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:      #16181B;
+    --surface: #1E2126;
+    --line:    #2E3238;
+    --text:    #EDEEF0;
+    --muted:   #8A9099;
+    --accent:  #FF7A29;
+    --radius:  6px;
+    --safe-b:  env(safe-area-inset-bottom, 0px);
+    --safe-t:  env(safe-area-inset-top, 0px);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Archivo", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  /* ---- PANTALLA INICIO ---- */
+  #pantalla-inicio {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(24px + var(--safe-t)) 24px calc(32px + var(--safe-b));
+    gap: 0;
+    text-align: center;
+  }
+
+  .icono-3d {
+    width: 80px;
+    height: 80px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+  .icono-3d svg { opacity: .85; }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 700;
+    font-size: clamp(26px, 8vw, 38px);
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    margin-bottom: 12px;
+  }
+
+  .desc {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 30ch;
+    margin: 0 auto 40px;
+  }
+
+  /* Botón principal */
+  .btn-abrir {
+    width: 100%;
+    max-width: 340px;
+    height: 64px;
+    background: var(--accent);
+    color: #16181B;
+    border: none;
+    border-radius: var(--radius);
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    -webkit-appearance: none;
+    transition: opacity .15s;
+    margin-bottom: 16px;
+  }
+  .btn-abrir:active { opacity: .82; }
+
+  .nota {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 30ch;
+  }
+  .nota strong { color: var(--text); font-weight: 500; }
+
+  /* Pasos */
+  .pasos {
+    margin-top: 52px;
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .paso {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--surface);
+  }
+  .paso + .paso { border-top: 1px solid var(--line); }
+  .paso-n {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .paso-txt {
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .paso-txt strong { color: var(--text); font-weight: 500; }
+
+  /* ---- VISOR FULLSCREEN ---- */
+  #pantalla-visor {
+    display: none;
+    position: fixed;
+    inset: 0;
+    flex-direction: column;
+    background: #fff;
+  }
+  #pantalla-visor.activo { display: flex; }
+
+  .visor-bar {
+    flex: none;
+    height: calc(50px + var(--safe-t));
+    padding-top: var(--safe-t);
+    padding-left: 12px;
+    padding-right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    z-index: 2;
+  }
+
+  .btn-volver {
+    flex: none;
+    height: 36px;
+    padding: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: "Chakra Petch", sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    -webkit-appearance: none;
+    transition: border-color .15s, color .15s;
+  }
+  .btn-volver:active { border-color: var(--accent); color: var(--accent); }
+
+  .visor-nombre {
+    flex: 1;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Cargando */
+  #cargando {
+    position: absolute;
+    inset: 50px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: var(--bg);
+    z-index: 1;
+    transition: opacity .3s;
+  }
+  #cargando.oculto { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .cargando-txt {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 2.4s; }
+  }
+
+  #visor-frame {
+    flex: 1;
+    width: 100%;
+    border: none;
+  }
+
+  /* Error */
+  #error-msg {
+    display: none;
+    position: absolute;
+    inset: 50px 0 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: var(--bg);
+    padding: 32px;
+    text-align: center;
+    z-index: 2;
+  }
+  #error-msg.visible { display: flex; }
+  #error-msg p { color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 28ch; }
+  #error-msg strong { color: var(--text); font-family: "Chakra Petch", sans-serif; font-size: 18px; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- PANTALLA INICIO -->
+<div id="pantalla-inicio">
+
+  <div class="icono-3d">
+    <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 4L34 12V28L20 36L6 28V12L20 4Z" stroke="#FF7A29" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M20 4V36M6 12L20 20L34 12" stroke="#FF7A29" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <p class="eyebrow">eDrawings WebHTML</p>
+  <h1>Visor<br>3D</h1>
+  <p class="desc">Abrí un modelo de SolidWorks directamente desde el celular, sin instalar nada.</p>
+
+  <button class="btn-abrir" id="btnAbrir" type="button">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M12 3v12m0-12 4 4m-4-4-4 4"/>
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </svg>
+    Elegir archivo .html
+  </button>
+
+  <p class="nota">
+    Descargá el archivo <strong>.html</strong> de eDrawings<br>
+    en este celular y seleccionalo.
+  </p>
+
+  <div class="pasos">
+    <div class="paso">
+      <span class="paso-n">1</span>
+      <p class="paso-txt">En SolidWorks: <strong>Archivo → Guardar como → eDrawings Web HTML (.html)</strong></p>
+    </div>
+    <div class="paso">
+      <span class="paso-n">2</span>
+      <p class="paso-txt">Pasá el archivo al celu por <strong>Drive, WhatsApp o cable</strong> y descargalo.</p>
+    </div>
+    <div class="paso">
+      <span class="paso-n">3</span>
+      <p class="paso-txt">Tocá <strong>Elegir archivo</strong> arriba, seleccionás el .html y abre el modelo 3D.</p>
+    </div>
+  </div>
+
+</div>
+
+<input type="file" id="inputFile" accept=".html,.htm" hidden>
+
+<!-- PANTALLA VISOR -->
+<div id="pantalla-visor">
+
+  <div class="visor-bar">
+    <button class="btn-volver" id="btnVolver" type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+      Volver
+    </button>
+    <span class="visor-nombre" id="visorNombre"></span>
+  </div>
+
+  <div id="cargando">
+    <div class="spinner"></div>
+    <span class="cargando-txt">Cargando modelo…</span>
+  </div>
+
+  <div id="error-msg">
+    <p><strong>No se pudo abrir</strong>El archivo puede ser muy pesado para este dispositivo, o no es un WebHTML válido de eDrawings.</p>
+  </div>
+
+  <iframe id="visor-frame" title="Modelo 3D eDrawings" allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+
+</div>
+
+<script>
+(function () {
+  const btnAbrir    = document.getElementById("btnAbrir");
+  const inputFile   = document.getElementById("inputFile");
+  const pInicio     = document.getElementById("pantalla-inicio");
+  const pVisor      = document.getElementById("pantalla-visor");
+  const frame       = document.getElementById("visor-frame");
+  const cargando    = document.getElementById("cargando");
+  const errorMsg    = document.getElementById("error-msg");
+  const visorNombre = document.getElementById("visorNombre");
+  const btnVolver   = document.getElementById("btnVolver");
+  let blobURL = null;
+
+  btnAbrir.addEventListener("click", () => inputFile.click());
+
+  inputFile.addEventListener("change", () => {
+    const file = inputFile.files && inputFile.files[0];
+    if (!file) return;
+
+    // Limpiar estado anterior
+    if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = null; }
+    frame.src = "about:blank";
+    cargando.classList.remove("oculto");
+    errorMsg.classList.remove("visible");
+
+    // Mostrar visor
+    visorNombre.textContent = file.name;
+    pInicio.style.display = "none";
+    pVisor.classList.add("activo");
+    document.body.style.overflow = "hidden";
+
+    // Cargar via blob URL
+    try {
+      blobURL = URL.createObjectURL(file);
+      frame.src = blobURL;
+    } catch (e) {
+      mostrarError();
+    }
+
+    inputFile.value = "";
+  });
+
+  frame.addEventListener("load", () => {
+    if (frame.src && frame.src !== "about:blank") {
+      cargando.classList.add("oculto");
+    }
+  });
+
+  frame.addEventListener("error", mostrarError);
+
+  function mostrarError() {
+    cargando.classList.add("oculto");
+    errorMsg.classList.add("visible");
+  }
+
+  btnVolver.addEventListener("click", cerrar);
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && pVisor.classList.contains("activo")) cerrar();
+  });
+
+  function cerrar() {
+    pVisor.classList.remove("activo");
+    pInicio.style.display = "";
+    document.body.style.overflow = "";
+    frame.src = "about:blank"; // libera memoria WebGL
+    if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = null; }
+    errorMsg.classList.remove("visible");
+    cargando.classList.remove("oculto");
+  }
+})();
+</script>
+</body>
+</html>
